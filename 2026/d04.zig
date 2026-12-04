@@ -25,6 +25,14 @@ fn fits(barcode: []const u8, pattern: []const u8) ?usize {
     return pattern.len;
 }
 
+fn validate(barcode: []const u8, generated: []const u8) bool {
+    for (generated, 0..) |c, i| {
+        const bc = barcode[i];
+        if (bc != '?' and bc != c) return false;
+    }
+    return true;
+}
+
 fn generator(barcode: []const u8, pattern: *std.ArrayList(u8), min_result: *?usize) void {
     if (pattern.items.len > barcode.len) return;
     if (min_result.*) |r| if (pattern.items.len >= r) return;
@@ -46,14 +54,6 @@ fn generator(barcode: []const u8, pattern: *std.ArrayList(u8), min_result: *?usi
         }
         pattern.items.len -= 1;
     }
-}
-
-fn validate(barcode: []const u8, generated: []const u8) bool {
-    for (generated, 0..) |c, i| {
-        const bc = barcode[i];
-        if (bc != '?' and bc != c) return false;
-    }
-    return true;
 }
 
 pub fn part1(gpa: Allocator, barcodes: []const u8) !usize {
