@@ -27,7 +27,7 @@ pub fn main(init: std.process.Init) !void {
     var freq: std.MultiArrayList(MT) = .empty;
     defer freq.deinit(gpa);
 
-    try freq.resize(gpa, @as(usize, max) + 1);
+    try freq.resize(gpa, max + 1);
 
     for (freq.items(.index), 0..) |*index, i| index.* = @truncate(i);
     @memset(freq.items(.count), 0);
