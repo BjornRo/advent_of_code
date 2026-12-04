@@ -37,7 +37,7 @@ pub fn readFileData(io: Io, allocator: Allocator, filepath: []const u8) !struct 
         reader.interface.toss(chunk.len);
     }
 
-    if (output[write_index - 1] == '\n') write_index -= 1;
+    if (output[write_index - 1] == '\n') write_index -= 1 else rows += 1;
 
     const result = output[0..write_index];
     if (allocator.resize(output, write_index))
