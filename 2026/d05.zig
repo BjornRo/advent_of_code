@@ -162,25 +162,21 @@ fn presser(
     presses: u8,
     map: *Map,
     memo: *Memo,
-) !usize {
-    var total: usize = 0;
-
+) !void {
     if (presses > 0) try map.put(gpa, value, {});
-    if (presses == max_presses) return 0;
+    if (presses == max_presses) return;
 
     {
         const gop = try memo.getOrPut(gpa, .{ .value = value, .presses = presses });
-        if (gop.found_existing) return 0;
+        if (gop.found_existing) return;
     }
 
     for (operations) |operation| {
         const new_value = try apply(gpa, operation, value);
         if (max_presses != 3 and digits(new_value) > 4) continue;
 
-        total += try presser(gpa, max_presses, operations, new_value, presses + 1, map, memo);
+        try presser(gpa, max_presses, operations, new_value, presses + 1, map, memo);
     }
-
-    return total;
 }
 
 pub fn solver(gpa: Allocator, operations: []const ControlPanel) !struct { p1: usize, p2: usize } {
@@ -195,7 +191,7 @@ pub fn solver(gpa: Allocator, operations: []const ControlPanel) !struct { p1: us
     var last_value: usize = 0;
     var max_presses: u8 = 3;
     while (true) {
-        _ = try presser(gpa, max_presses, operations, 0, 0, &map, &memo);
+        try presser(gpa, max_presses, operations, 0, 0, &map, &memo);
         var total: usize = 0;
         for (map.keys()) |v| total += v;
 
