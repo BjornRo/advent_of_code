@@ -56,13 +56,13 @@ fn parse(gpa: Allocator, row: []const u8) !struct { id: IdType, neighbors: IdLis
 
 const Direction = enum { N, NE, E, SE, S, SW, W, NW };
 const Directions = struct { total: Direction, a: Direction, b: Direction };
-fn getDirection(grid: *Grid, origin: IdType, a: IdType, b: IdType) Directions {
+fn getDirection(grid: *Grid, origin: IdType, a: IdType, b: IdType) ?Directions {
     const origin_pos = grid.get(origin).?;
     const a_pos = grid.get(a).?;
     const b_pos = grid.get(b).?;
 
     const get_direction = struct {
-        fn call(dx: anytype, dy: anytype) Direction {
+        fn call(dx: isize, dy: isize) ?Direction {
             if (dx == 0 and dy > 0) return .S;
             if (dx == 0 and dy < 0) return .N;
             if (dx > 0 and dy == 0) return .E;
@@ -73,7 +73,7 @@ fn getDirection(grid: *Grid, origin: IdType, a: IdType, b: IdType) Directions {
             if (dx < 0 and dy > 0) return .SW;
             if (dx < 0 and dy < 0) return .NW;
 
-            unreachable;
+            return null;
         }
     }.call;
 
@@ -85,6 +85,7 @@ fn getDirection(grid: *Grid, origin: IdType, a: IdType, b: IdType) Directions {
 
     const dir_a = get_direction(dx_a, dy_a);
     const dir_b = get_direction(dx_b, dy_b);
+    if (dir_a == null or dir_b == null) return null;
 
     const total: Direction = if (dy_a != 0 and dy_b != 0)
         (if (dy_a > 0) .S else .N)
@@ -93,7 +94,7 @@ fn getDirection(grid: *Grid, origin: IdType, a: IdType, b: IdType) Directions {
     else
         unreachable;
 
-    return .{ .total = total, .a = dir_a, .b = dir_b };
+    return .{ .total = total, .a = dir_a.?, .b = dir_b.? };
 }
 
 fn countNeighbors(grid: *Grid, id: IdType) u8 {
@@ -224,7 +225,7 @@ pub fn part2(gpa: Allocator, graph: *Graph) !struct { isize, isize } {
     try grid.put(gpa, 2, .{ 29, 59 });
     try grid.put(gpa, 3, .{ 56, 35 });
 
-    for (0..10) |_| {
+    for (0..200) |_| {
         const nodes = try gpa.dupe(IdType, grid.keys());
         defer gpa.free(nodes);
 
@@ -234,28 +235,33 @@ pub fn part2(gpa: Allocator, graph: *Graph) !struct { isize, isize } {
 
             const neighbors_a = try bfs(gpa, graph, origin, node_a);
             const neighbors_b = try bfs(gpa, graph, origin, node_b);
-            const direction = getDirection(&grid, origin, node_a, node_b);
-            std.debug.print("Neighbors: {any},{any}\n", .{ neighbors_a, neighbors_b });
-            std.debug.print("Dir: {any}\n", .{direction});
-            std.debug.print("Origin: {} | N: {any},{any}\n", .{ origin, node_a, node_b });
-            std.debug.print("Origin: {} | N: {any},{any}\n", .{ grid.get(origin).?, grid.get(node_a).?, grid.get(node_b).? });
 
-            if (findOverlap(neighbors_a, neighbors_b)) |overlap| {
-                const other_a = if (neighbors_a[0] == overlap) neighbors_a[1] else neighbors_a[0];
-                const other_b = if (neighbors_b[0] == overlap) neighbors_b[1] else neighbors_b[0];
-                const origin_pos = grid.get(origin).?;
+            if (getDirection(&grid, origin, node_a, node_b)) |direction| {
+                // std.debug.print("Neighbors: {any},{any}\n", .{ neighbors_a, neighbors_b });
+                // std.debug.print("Dir: {any}\n", .{direction});
+                // std.debug.print("Origin: {} | N: {any},{any}\n", .{ origin, node_a, node_b });
+                // std.debug.print("Origin: {} | N: {any},{any}\n", .{ grid.get(origin).?, grid.get(node_a).?, grid.get(node_b).? });
 
-                for ([_]struct { IdType, Direction }{
-                    .{ overlap, direction.total },
-                    .{ other_a, direction.a },
-                    .{ other_b, direction.b },
-                }) |entry| {
-                    if (entry.@"0" == 0) continue;
-                    const delta = offset(entry.@"1");
-                    try grid.put(gpa, entry.@"0", .{
-                        origin_pos.@"0" + delta.@"0",
-                        origin_pos.@"1" + delta.@"1",
-                    });
+                if (findOverlap(neighbors_a, neighbors_b)) |overlap| {
+                    const other_a = if (neighbors_a[0] == overlap) neighbors_a[1] else neighbors_a[0];
+                    const other_b = if (neighbors_b[0] == overlap) neighbors_b[1] else neighbors_b[0];
+                    const origin_pos = grid.get(origin).?;
+
+                    for ([_]struct { IdType, Direction }{
+                        .{ overlap, direction.total },
+                        .{ other_a, direction.a },
+                        .{ other_b, direction.b },
+                    }) |entry| {
+                        if (entry.@"0" == 0) continue;
+                        const delta = offset(entry.@"1");
+                        try grid.put(gpa, entry.@"0", .{
+                            origin_pos.@"0" + delta.@"0",
+                            origin_pos.@"1" + delta.@"1",
+                        });
+                        if (entry.@"0" == 2026) {
+                            return grid.get(entry.@"0").?;
+                        }
+                    }
                 }
             }
         }
